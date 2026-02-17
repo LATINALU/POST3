@@ -1,0 +1,407 @@
+/* Restaurant Professional Styles */
+
+/* Animations */
+@keyframes slideIn {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideOut {
+  from {
+    transform: translateX(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(251, 146, 60, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(251, 146, 60, 0.8);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  10%, 30%, 50%, 70%, 90% {
+    transform: translateX(-2px);
+  }
+  20%, 40%, 60%, 80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes urgentPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(1.02);
+  }
+}
+
+/* Animation Classes */
+.animate-slideIn {
+  animation: slideIn 0.3s ease-out;
+}
+
+.animate-slideOut {
+  animation: slideOut 0.3s ease-out;
+}
+
+.animate-pulse-glow {
+  animation: pulse-glow 2s infinite;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+.animate-urgent {
+  animation: urgentPulse 1s ease-in-out infinite;
+}
+
+/* Restaurant Theme Gradients */
+.restaurant-gradient {
+  background: linear-gradient(135deg, #1f2937 0%, #111827 100%);
+}
+
+.restaurant-header-gradient {
+  background: linear-gradient(90deg, #1f2937 0%, #374151 50%, #1f2937 100%);
+}
+
+/* Table Status Colors */
+.table-available {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+}
+
+.table-occupied {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.table-reserved {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+}
+
+.table-cleaning {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+
+/* Kitchen Order Status */
+.kitchen-order-pending {
+  background: linear-gradient(135deg, rgba(107, 114, 128, 0.3) 0%, rgba(75, 85, 99, 0.2) 100%);
+  border-color: #6b7280;
+}
+
+.kitchen-order-preparing {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.3) 0%, rgba(217, 119, 6, 0.2) 100%);
+  border-color: #f59e0b;
+}
+
+.kitchen-order-ready {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(5, 150, 105, 0.2) 100%);
+  border-color: #10b981;
+}
+
+.kitchen-order-urgent {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(220, 38, 38, 0.2) 100%);
+  border-color: #ef4444;
+  animation: urgentPulse 1s ease-in-out infinite;
+}
+
+/* Order Status Badges */
+.order-status-draft {
+  background: rgba(107, 114, 128, 0.2);
+  color: #9ca3af;
+}
+
+.order-status-active {
+  background: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+}
+
+.order-status-kitchen {
+  background: rgba(249, 115, 22, 0.2);
+  color: #fb923c;
+}
+
+.order-status-ready {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
+.order-status-served {
+  background: rgba(20, 184, 166, 0.2);
+  color: #2dd4bf;
+}
+
+.order-status-billing {
+  background: rgba(139, 92, 246, 0.2);
+  color: #a78bfa;
+}
+
+.order-status-paid {
+  background: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+}
+
+.order-status-cancelled {
+  background: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+/* Custom Scrollbar */
+.restaurant-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.restaurant-scrollbar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 3px;
+}
+
+.restaurant-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(251, 146, 60, 0.5);
+  border-radius: 3px;
+}
+
+.restaurant-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(251, 146, 60, 0.7);
+}
+
+/* Dark scrollbar variant */
+.dark-scrollbar::-webkit-scrollbar {
+  width: 6px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+}
+
+.dark-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* Floor Plan Grid */
+.floor-grid {
+  background-image: 
+    linear-gradient(90deg, transparent 95%, rgba(255, 255, 255, 0.1) 100%),
+    linear-gradient(0deg, transparent 95%, rgba(255, 255, 255, 0.1) 100%);
+  background-size: 50px 50px;
+}
+
+/* Table Shapes */
+.table-round {
+  border-radius: 50%;
+}
+
+.table-square {
+  border-radius: 8px;
+}
+
+.table-rectangle {
+  border-radius: 8px;
+  aspect-ratio: 2/1;
+}
+
+/* Hover Effects */
+.table-hover-effect {
+  transition: all 0.2s ease;
+}
+
+.table-hover-effect:hover {
+  transform: scale(1.1);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+}
+
+/* Selected Table */
+.table-selected {
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.8);
+  z-index: 50;
+}
+
+/* Notification Styles */
+.notification-enter {
+  animation: slideIn 0.3s ease-out;
+}
+
+.notification-exit {
+  animation: slideOut 0.3s ease-out;
+}
+
+/* Kitchen Display Styles */
+.kitchen-ticket {
+  backdrop-filter: blur(10px);
+  border: 2px solid;
+}
+
+.kitchen-item-pending {
+  border-left: 3px solid #6b7280;
+}
+
+.kitchen-item-preparing {
+  border-left: 3px solid #f59e0b;
+}
+
+.kitchen-item-ready {
+  border-left: 3px solid #10b981;
+}
+
+/* Action Button Styles */
+.action-btn {
+  transition: all 0.2s ease;
+}
+
+.action-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.action-btn:active {
+  transform: translateY(0);
+}
+
+/* Quick Action Panel */
+.quick-action-panel {
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Split Bill Drag and Drop */
+.split-item-dragging {
+  opacity: 0.5;
+  transform: rotate(3deg);
+}
+
+.split-dropzone {
+  transition: all 0.2s ease;
+}
+
+.split-dropzone-active {
+  border-color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.1);
+}
+
+/* Time Indicator Colors */
+.time-ok {
+  color: #10b981;
+}
+
+.time-warning {
+  color: #f59e0b;
+}
+
+.time-critical {
+  color: #ef4444;
+  animation: pulse 1s infinite;
+}
+
+/* Station Badges */
+.station-kitchen {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+}
+
+.station-grill {
+  background: linear-gradient(135deg, #f97316 0%, #ea580c 100%);
+}
+
+.station-bar {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+}
+
+.station-desserts {
+  background: linear-gradient(135deg, #ec4899 0%, #db2777 100%);
+}
+
+/* Responsive Adjustments */
+@media (max-width: 1024px) {
+  .restaurant-sidebar {
+    width: 280px;
+  }
+  
+  .kitchen-tickets-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .restaurant-sidebar {
+    position: fixed;
+    left: -280px;
+    transition: left 0.3s ease;
+    z-index: 100;
+  }
+  
+  .restaurant-sidebar.open {
+    left: 0;
+  }
+  
+  .kitchen-tickets-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .quick-action-button {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* Print Styles */
+@media print {
+  .restaurant-header,
+  .restaurant-sidebar,
+  .quick-action-panel {
+    display: none !important;
+  }
+  
+  .restaurant-main {
+    margin: 0;
+    padding: 0;
+  }
+}
+
+/* Touch Device Optimizations */
+@media (hover: none) and (pointer: coarse) {
+  .table-hover-effect:hover {
+    transform: none;
+  }
+  
+  .action-btn:hover {
+    transform: none;
+  }
+}

@@ -1,0 +1,655 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum BusinessType {
+  restaurant
+  grocery
+  hardware
+  clothing
+  cleaning
+  electronics
+  stationery
+  beauty
+  bakery
+  pharmacy_otc
+  general
+}
+
+enum MasterRole {
+  superadmin
+  admin
+  support
+}
+
+enum TenantUserRole {
+  owner
+  admin
+  manager
+  supervisor
+  cashier
+  inventory
+  waiter
+  readonly
+}
+
+enum SaleStatus {
+  pending
+  completed
+  cancelled
+  refunded
+}
+
+enum PaymentMethod {
+  cash
+  card
+  qr
+  transfer
+  credit
+}
+
+enum AccessLevel {
+  full
+  read_only
+  limited
+}
+
+enum AuditAction {
+  login
+  logout
+  login_failed
+  switch_tenant
+  switch_user
+  password_change
+  permission_change
+}
+
+// ==========================================
+// MULTI-TENANT AUTHENTICATION MODELS
+// ==========================================
+
+// Tenant (Business/Client)
+model Tenant {
+  id            String       @id @default(uuid())
+  name          String
+  subdomain     String?      @unique
+  businessType  BusinessType @default(general)
+  logo          String?
+  address       String?
+  phone         String?
+  email         String?
+  taxId         String?
+  settings      Json         @default("{}")
+  features      Json         @default("{}")
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  masterAccess    MasterTenantAccess[]
+  users           TenantUser[]
+  roles           TenantRole[]
+  categories      Category[]
+  products        Product[]
+  sales           Sale[]
+  customers       Customer[]
+  sessions        Session[]
+  auditLogs       LoginAudit[]
+  tables          RestaurantTable[]
+  tenantAuditLogs TenantAuditLog[]
+  apiKeys         TenantApiKey[]
+
+  @@map("tenants")
+}
+
+// Master Users (System Administrators)
+model MasterUser {
+  id                String     @id @default(uuid())
+  email             String     @unique
+  password          String
+  fullName          String
+  role              MasterRole @default(admin)
+  avatar            String?
+  twoFactorSecret   String?
+  twoFactorEnabled  Boolean    @default(false)
+  lastLogin         DateTime?
+  isActive          Boolean    @default(true)
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  tenantAccess      MasterTenantAccess[]
+  sessions          Session[]
+  auditLogs         LoginAudit[]
+
+  @@map("master_users")
+}
+
+// Master-Tenant Access (Which admin manages which tenants)
+model MasterTenantAccess {
+  id            String      @id @default(uuid())
+  masterUserId  String
+  tenantId      String
+  accessLevel   AccessLevel @default(full)
+  createdAt     DateTime    @default(now())
+
+  masterUser    MasterUser  @relation(fields: [masterUserId], references: [id], onDelete: Cascade)
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([masterUserId, tenantId])
+  @@map("master_tenant_access")
+}
+
+// Tenant Users (Users within each business)
+model TenantUser {
+  id              String         @id @default(uuid())
+  tenantId        String
+  username        String
+  email           String?
+  password        String?
+  pinCode         String?
+  fullName        String
+  avatar          String?
+  defaultRole     TenantUserRole @default(cashier)
+  requiresPin     Boolean        @default(false)
+  lastLogin       DateTime?
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles       TenantUserRoleAssignment[]
+  sales           Sale[]
+  sessions        Session[]
+  auditLogs       LoginAudit[]
+  assignedRoles   TenantUserRoleAssignment[] @relation("AssignedBy")
+  restaurantOrders RestaurantOrder[]
+  inventoryEdits  InventoryEdit[]
+  tenantAuditLogs TenantAuditLog[]
+
+  @@unique([tenantId, username])
+  @@map("tenant_users")
+}
+
+// Tenant Roles (Custom roles per tenant)
+model TenantRole {
+  id            String    @id @default(uuid())
+  tenantId      String
+  name          String
+  description   String?
+  isSystemRole  Boolean   @default(false)
+  permissions   Json      @default("[]")
+  color         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant        Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userRoles     TenantUserRoleAssignment[]
+
+  @@unique([tenantId, name])
+  @@map("tenant_roles")
+}
+
+// Role Assignment
+model TenantUserRoleAssignment {
+  id            String     @id @default(uuid())
+  tenantUserId  String
+  roleId        String
+  assignedById  String?
+  assignedAt    DateTime   @default(now())
+
+  tenantUser    TenantUser @relation(fields: [tenantUserId], references: [id], onDelete: Cascade)
+  role          TenantRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  assignedBy    TenantUser? @relation("AssignedBy", fields: [assignedById], references: [id])
+
+  @@unique([tenantUserId, roleId])
+  @@map("tenant_user_roles")
+}
+
+// Sessions (for both master and tenant users)
+model Session {
+  id            String      @id @default(uuid())
+  userType      String      // 'master' or 'tenant'
+  masterUserId  String?
+  tenantUserId  String?
+  tenantId      String?
+  token         String      @unique
+  refreshToken  String?
+  ipAddress     String?
+  userAgent     String?
+  deviceInfo    Json?
+  expiresAt     DateTime
+  lastActivity  DateTime    @default(now())
+  createdAt     DateTime    @default(now())
+
+  masterUser    MasterUser? @relation(fields: [masterUserId], references: [id], onDelete: Cascade)
+  tenantUser    TenantUser? @relation(fields: [tenantUserId], references: [id], onDelete: Cascade)
+  tenant        Tenant?     @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@map("sessions")
+}
+
+// Login Audit
+model LoginAudit {
+  id            String      @id @default(uuid())
+  userType      String      // 'master' or 'tenant'
+  masterUserId  String?
+  tenantUserId  String?
+  tenantId      String?
+  action        AuditAction
+  ipAddress     String?
+  userAgent     String?
+  success       Boolean     @default(false)
+  errorMessage  String?
+  metadata      Json?
+  createdAt     DateTime    @default(now())
+
+  masterUser    MasterUser? @relation(fields: [masterUserId], references: [id], onDelete: SetNull)
+  tenantUser    TenantUser? @relation(fields: [tenantUserId], references: [id], onDelete: SetNull)
+  tenant        Tenant?     @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@map("login_audit")
+}
+
+// ==========================================
+// BUSINESS DATA MODELS (TENANT-SCOPED)
+// ==========================================
+
+model Category {
+  id            String       @id @default(uuid())
+  tenantId      String
+  name          String
+  description   String?
+  parentId      String?
+  color         String?
+  icon          String?
+  sortOrder     Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parent        Category?    @relation("CategoryToCategory", fields: [parentId], references: [id])
+  children      Category[]   @relation("CategoryToCategory")
+  products      Product[]
+
+  @@unique([tenantId, name])
+  @@map("categories")
+}
+
+model Product {
+  id            String       @id @default(uuid())
+  tenantId      String
+  sku           String
+  barcode       String?
+  name          String
+  description   String?
+  price         Decimal      @db.Decimal(10, 2)
+  cost          Decimal      @db.Decimal(10, 2)
+  stock         Int          @default(0)
+  minStock      Int          @default(5)
+  categoryId    String
+  image         String?
+  isActive      Boolean      @default(true)
+  specificData  Json?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category      Category     @relation(fields: [categoryId], references: [id])
+  saleItems     SaleItem[]
+  stockMovements StockMovement[]
+  orderItems    RestaurantOrderItem[]
+  inventoryEdits InventoryEdit[]
+
+  @@unique([tenantId, sku])
+  @@index([tenantId, barcode])
+  @@map("products")
+}
+
+model Sale {
+  id            String         @id @default(uuid())
+  tenantId      String
+  ticketNumber  String
+  userId        String
+  customerId    String?
+  subtotal      Decimal        @db.Decimal(10, 2)
+  tax           Decimal        @db.Decimal(10, 2)
+  discount      Decimal        @db.Decimal(10, 2) @default(0)
+  tip           Decimal        @db.Decimal(10, 2) @default(0)
+  total         Decimal        @db.Decimal(10, 2)
+  paymentMethod PaymentMethod
+  status        SaleStatus     @default(completed)
+  tableNumber   Int?
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          TenantUser     @relation(fields: [userId], references: [id])
+  customer      Customer?      @relation(fields: [customerId], references: [id])
+  items         SaleItem[]
+  ticket        Ticket?
+
+  @@unique([tenantId, ticketNumber])
+  @@index([tenantId, createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id          String   @id @default(uuid())
+  saleId      String
+  productId   String
+  quantity    Int
+  unitPrice   Decimal  @db.Decimal(10, 2)
+  discount    Decimal  @db.Decimal(10, 2) @default(0)
+  total       Decimal  @db.Decimal(10, 2)
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@map("sale_items")
+}
+
+model Customer {
+  id            String   @id @default(uuid())
+  tenantId      String
+  name          String
+  email         String?
+  phone         String?
+  address       String?
+  taxId         String?
+  creditLimit   Decimal  @db.Decimal(10, 2) @default(0)
+  currentBalance Decimal @db.Decimal(10, 2) @default(0)
+  totalPurchases Decimal @db.Decimal(10, 2) @default(0)
+  purchaseCount Int      @default(0)
+  points        Int      @default(0)
+  tags          Json     @default("[]")
+  notes         String?
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  sales         Sale[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId, phone])
+  @@map("customers")
+}
+
+model Ticket {
+  id          String   @id @default(uuid())
+  saleId      String   @unique
+  qrCode      String?
+  pdfUrl      String?
+  emailSent   Boolean  @default(false)
+  printCount  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  sale        Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+
+  @@map("tickets")
+}
+
+model StockMovement {
+  id          String   @id @default(uuid())
+  productId   String
+  quantity    Int
+  type        String   // 'in', 'out', 'adjustment', 'transfer'
+  reason      String?
+  reference   String?
+  userId      String?
+  createdAt   DateTime @default(now())
+
+  product     Product  @relation(fields: [productId], references: [id])
+
+  @@map("stock_movements")
+}
+
+// ==========================================
+// RESTAURANT SPECIFIC MODELS
+// ==========================================
+
+enum TableStatus {
+  available
+  occupied
+  reserved
+  cleaning
+  unavailable
+}
+
+enum OrderStatus {
+  draft
+  active
+  served
+  billing
+  paid
+  cancelled
+}
+
+enum OrderItemStatus {
+  pending
+  preparing
+  ready
+  served
+  cancelled
+}
+
+model RestaurantTable {
+  id            String       @id @default(uuid())
+  tenantId      String
+  tableNumber   String
+  capacity      Int          @default(4)
+  area          String?
+  status        TableStatus  @default(available)
+  position      Json?        // {x, y} for floor plan
+  shape         String?      // round, square, rectangle
+  currentGuests Int          @default(0)
+  notes         String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders        RestaurantOrder[]
+
+  @@unique([tenantId, tableNumber])
+  @@map("restaurant_tables")
+}
+
+model RestaurantOrder {
+  id            String        @id @default(uuid())
+  tenantId      String
+  tableId       String
+  waiterId      String?
+  orderNumber   String
+  status        OrderStatus   @default(draft)
+  guestCount    Int           @default(1)
+  subtotal      Decimal       @db.Decimal(10, 2) @default(0)
+  tax           Decimal       @db.Decimal(10, 2) @default(0)
+  discount      Decimal       @db.Decimal(10, 2) @default(0)
+  tip           Decimal       @db.Decimal(10, 2) @default(0)
+  total         Decimal       @db.Decimal(10, 2) @default(0)
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  table         RestaurantTable @relation(fields: [tableId], references: [id])
+  waiter        TenantUser?   @relation(fields: [waiterId], references: [id])
+  items         RestaurantOrderItem[]
+  kitchenTickets KitchenTicket[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, status])
+  @@map("restaurant_orders")
+}
+
+model RestaurantOrderItem {
+  id              String          @id @default(uuid())
+  orderId         String
+  productId       String
+  name            String
+  quantity        Int             @default(1)
+  unitPrice       Decimal         @db.Decimal(10, 2)
+  modifiers       Json?           // [{name, price}]
+  specialRequests String?
+  status          OrderItemStatus @default(pending)
+  preparationZone String?         // kitchen, bar, grill, etc.
+  sentToKitchenAt DateTime?
+  readyAt         DateTime?
+  servedAt        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  order           RestaurantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product         Product         @relation(fields: [productId], references: [id])
+
+  @@map("restaurant_order_items")
+}
+
+model KitchenTicket {
+  id            String        @id @default(uuid())
+  tenantId      String
+  orderId       String
+  zone          String        // kitchen, bar, grill, desserts
+  tableNumber   String
+  items         Json          // [{itemId, name, qty, mods, status}]
+  priority      Int           @default(0)
+  status        String        @default("pending") // pending, acknowledged, preparing, ready
+  printedAt     DateTime?
+  acknowledgedAt DateTime?
+  readyAt       DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  order         RestaurantOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@map("kitchen_tickets")
+}
+
+model Reservation {
+  id            String    @id @default(uuid())
+  tenantId      String
+  tableId       String?
+  customerName  String
+  customerPhone String?
+  customerEmail String?
+  guestCount    Int       @default(2)
+  date          DateTime
+  time          String
+  duration      Int       @default(120) // minutes
+  status        String    @default("confirmed") // confirmed, seated, completed, cancelled, no_show
+  notes         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([tenantId, date])
+  @@map("reservations")
+}
+
+// ==========================================
+// SYSTEM SETTINGS
+// ==========================================
+
+model SystemSettings {
+  id            String   @id @default(uuid())
+  key           String   @unique
+  value         Json
+  description   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("system_settings")
+}
+
+// ==========================================
+// INVENTORY TRACKING & AUDIT MODELS
+// ==========================================
+
+enum TenantAuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  IMPORT
+  CONFIGURE
+  REFUND
+  ADJUSTMENT
+}
+
+model InventoryEdit {
+  id            String      @id @default(uuid())
+  tenantId      String
+  productId     String
+  userId        String
+  fieldChanged  String      // "stock", "price", "cost", "name", etc.
+  oldValue      String
+  newValue      String
+  reason        String?     // "sale", "adjustment", "purchase", "damage", "return"
+  reference     String?     // Reference to sale, purchase order, etc.
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime    @default(now())
+
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user          TenantUser  @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, productId])
+  @@index([tenantId, userId])
+  @@index([tenantId, createdAt])
+  @@map("inventory_edits")
+}
+
+model TenantAuditLog {
+  id            String           @id @default(uuid())
+  tenantId      String
+  action        TenantAuditAction
+  entityType    String           // "Product", "Sale", "User", "Category", etc.
+  entityId      String?
+  userId        String?
+  oldData       Json?
+  newData       Json?
+  changes       Json?            // Only changed fields
+  description   String?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime         @default(now())
+
+  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          TenantUser?      @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, userId])
+  @@index([tenantId, entityType])
+  @@index([tenantId, createdAt])
+  @@map("tenant_audit_logs")
+}
+
+model TenantApiKey {
+  id            String      @id @default(uuid())
+  tenantId      String
+  name          String
+  key           String      @unique
+  permissions   Json        @default("[]")
+  lastUsedAt    DateTime?
+  expiresAt     DateTime?
+  isActive      Boolean     @default(true)
+  createdAt     DateTime    @default(now())
+
+  tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("tenant_api_keys")
+}

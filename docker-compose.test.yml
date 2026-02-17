@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  postgres-test:
+    image: postgres:15
+    container_name: novapoint-postgres-test
+    environment:
+      POSTGRES_DB: novapoint_test
+      POSTGRES_USER: novapoint
+      POSTGRES_PASSWORD: securepassword
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata_test:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U novapoint -d novapoint_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis-test:
+    image: redis:7-alpine
+    container_name: novapoint-redis-test
+    ports:
+      - "6380:6379"
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_test_data:/data
+
+volumes:
+  pgdata_test:
+  redis_test_data:
